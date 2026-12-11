@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Render Studio</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23050505'/><g fill='none' stroke='%23f5f5f2' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'><path d='M16 50V14h14a9 9 0 0 1 0 18H16'/><path d='M27 32l23 18' /></g><path d='M50 14 34 50' stroke='%232f5fe3' stroke-width='6' stroke-linecap='round'/></svg>">
+<style>
+:root{--bk:#050505;--wh:#f5f5f2;--ne:#2f5fe3;--mute:#b5b5ae;--line:rgba(245,245,242,.22)}
+*{box-sizing:border-box}
+html{background:var(--bk)}
+body{margin:0;min-height:100vh;color:var(--wh);font:500 16px/1.55 Manrope,system-ui,sans-serif;overflow-x:hidden}
+button,label,a[href],input[type=file],.drop{cursor:pointer}button:disabled{cursor:not-allowed}
+#liquid{position:fixed;inset:0;width:100%;height:100%;z-index:-1;display:block;background:radial-gradient(60% 50% at 30% 30%,#2a2a2a,#050505)}
+.wrap{max-width:1080px;margin:auto;padding:26px 16px 64px}
+header{display:flex;align-items:center;gap:16px;margin-bottom:30px}
+.logo{flex:none;animation:logo 1.1s .1s cubic-bezier(.16,1,.3,1) both}
+@keyframes logo{from{opacity:0;transform:scale(.4) rotate(-25deg)}to{opacity:1;transform:none}}
+.wrap h1,.wrap h2,legend,.btn,.tabs button,#name,.num{font-family:Unbounded,Manrope,sans-serif;font-weight:500;letter-spacing:-.01em}
+.wrap h1{font-size:clamp(26px,5.2vw,44px);line-height:1.05;margin:0;display:flex;overflow:hidden;padding-bottom:.12em}
+.wrap h1 span{display:inline-block;animation:rise 1s cubic-bezier(.16,1,.3,1) both}.wrap h1 .sp{width:.3em}
+@keyframes rise{from{transform:translateY(110%);opacity:0}to{transform:none;opacity:1}}
+#anim{margin-left:auto;flex:none;width:46px;height:46px;display:grid;place-items:center;color:var(--wh);background:rgba(5,5,5,.6);border:1px solid var(--line);border-radius:14px;transition:transform .2s,background .2s;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#anim:hover{background:rgba(245,245,242,.16)}#anim:active{transform:scale(.9)}
+#anim .play{display:none}#anim[aria-pressed=true] .play{display:block}#anim[aria-pressed=true] .bars{display:none}
+
+.tabs{position:relative;display:inline-flex;gap:2px;padding:4px;margin:0 0 30px;background:rgba(5,5,5,.7);border:1px solid var(--line);border-radius:16px;max-width:100%;animation:fade .9s .6s both}
+@keyframes fade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.tabs button{position:relative;z-index:1;flex:none;font-size:13px;color:var(--wh);background:none;border:0;border-radius:12px;min-height:44px;padding:0 18px;transition:color .3s,transform .2s}
+.tabs button:hover{transform:translateY(-2px)}.tabs button:active{transform:scale(.95)}
+.tabs button[aria-selected=true]{color:var(--bk)}
+.ind{position:absolute;z-index:0;top:4px;bottom:4px;left:0;width:0;background:var(--wh);border-radius:12px;transition:left .55s cubic-bezier(.5,0,.15,1),width .55s cubic-bezier(.34,1.56,.64,1)}
+
+.pane{animation:enter .8s cubic-bezier(.16,1,.3,1) both}
+@keyframes enter{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
+.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:22px;align-items:start}.wide{grid-column:1/-1}
+.render{display:grid;grid-template-columns:400px 1fr;gap:22px;align-items:start}
+.stack{display:grid;gap:22px;min-width:0}
+
+.card{background:rgba(8,8,8,.86);border:1px solid var(--line);border-radius:10px;padding:24px;min-width:0}.wrap h2{font-size:18px;margin:0 0 14px}
+.steps{margin:0;padding:0;list-style:none;counter-reset:s}.steps li{counter-increment:s;display:flex;gap:14px;padding:9px 0;border-bottom:1px solid var(--line)}.steps li:last-child{border:0}
+.steps li::before{content:counter(s,decimal-leading-zero);font:500 13px Unbounded,sans-serif;color:var(--wh);padding-top:3px}
+.dev,#hist{list-style:none;padding:0;margin:0}.dev li,#hist li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:9px 0}#hist li{justify-content:flex-start;gap:8px}
+.dev li:last-child,#hist li:last-child{border:0}
+.ok .dot{background:#4b78f0}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:8px}.ok{color:var(--wh)}.no{color:#ff6b6b}
+p.n{margin:0;color:var(--mute)}
+
+/* kaca cair: hanya panel pengaturan dan bingkai video */
+.glass{position:relative;border-radius:28px;padding:22px;min-width:0;background:rgba(10,10,10,.62);border:1px solid rgba(245,245,242,.4);
+  box-shadow:inset 1px 1px 2px rgba(255,255,255,.5),inset -2px -2px 10px rgba(255,255,255,.06),0 24px 60px rgba(0,0,0,.55);
+  -webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);
+  backdrop-filter:url(#lg) blur(10px) saturate(1.5)}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(125deg,rgba(255,255,255,.22) 0,rgba(255,255,255,0) 30%)}
+@media(max-width:700px){.glass{backdrop-filter:blur(12px) saturate(1.5)}}
+
+.drop{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:30px 14px;border:1px dashed rgba(245,245,242,.55);border-radius:18px;transition:transform .4s cubic-bezier(.34,1.56,.64,1),background .25s,border-color .25s}
+.drop:hover,.drop.over{background:rgba(47,95,227,.1);border-color:var(--ne);transform:scale(1.02)}
+.drop svg{transition:transform .45s cubic-bezier(.34,1.56,.64,1)}.drop:hover svg,.drop.over svg{transform:translateY(-6px)}
+.drop.has{border-style:solid;border-color:var(--ne);background:rgba(47,95,227,.08)}.drop.has #name{color:var(--wh)}
+.drop:focus-within{outline:3px solid #fff;outline-offset:3px}
+.drop input{position:absolute;inset:0;width:100%;opacity:0}
+#name{font-size:14px;word-break:break-all}
+.l2,legend{display:block;font:700 13px Manrope,sans-serif;letter-spacing:.02em;margin:22px 0 8px;padding:0;color:var(--mute)}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}
+.pick{display:flex;align-items:center;gap:12px;min-height:50px;padding:0 16px;border:1px solid var(--line);border-radius:14px;background:rgba(245,245,242,.06);transition:background .25s,border-color .25s,transform .3s cubic-bezier(.34,1.56,.64,1)}
+.pick{margin-bottom:12px}
+.pick b{font-weight:700;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick:hover{background:rgba(245,245,242,.14);transform:translateY(-2px)}.pick.has{border-color:var(--ne);color:var(--wh)}
+.vh:focus-visible+.pick{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 3px #000}
+fieldset legend{margin-top:26px}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:3px;border:1px solid var(--line);border-radius:14px}
+.seg button{font:700 14px Manrope,sans-serif;color:var(--wh);background:none;border:0;border-radius:11px;min-height:44px;transition:transform .25s cubic-bezier(.34,1.56,.64,1),background .2s,color .2s}
+.seg button:hover{background:rgba(245,245,242,.14)}.seg button:active{transform:scale(.92)}
+.seg button[aria-pressed=true]{background:var(--wh);color:var(--bk)}
+.btn{display:flex;justify-content:center;align-items:center;width:100%;min-height:54px;margin-top:22px;font-size:14px;color:var(--wh);background:rgba(245,245,242,.1);border:1px solid var(--line);border-radius:14px;text-decoration:none;transition:transform .25s cubic-bezier(.34,1.56,.64,1),filter .2s,background .2s}
+.btn:hover{transform:translateY(-3px);background:rgba(245,245,242,.2)}.btn:active{transform:scale(.97,.93)}
+.primary{position:relative;overflow:hidden}
+.primary::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.6) 50%,transparent 70%);transform:translateX(-130%)}
+.primary:hover::after{transform:translateX(130%);transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.primary{background:var(--ne);border-color:var(--ne);color:#fff}.primary:hover{background:var(--ne);filter:brightness(1.08)}
+.btn:disabled{background:rgba(245,245,242,.06);border-color:var(--line);color:#8d8d87;transform:none}
+.go{display:inline-flex;width:auto;padding:0 24px}
+:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 3px #000}
+
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:16px}#status{margin:0}#info{margin:0;font:500 14px Unbounded,sans-serif;font-variant-numeric:tabular-nums}
+.bar{height:12px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:rgba(245,245,242,.06)}
+.bar i{display:block;height:100%;width:0;background:var(--ne);border-radius:8px;transition:width .35s;position:relative;overflow:hidden}
+.running .bar i::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.75) 50%,transparent 70%);animation:sheen 1.1s linear infinite}
+@keyframes sheen{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+#warn{background:rgba(255,214,10,.14);border:1px solid rgba(255,214,10,.6);border-radius:8px;padding:10px 14px;margin:14px 0 0;color:#ffe9a0}#warn:empty{display:none}
+.err{border-color:#ff6b6b}
+#fix{color:var(--mute);margin:12px 0 0}#fix:empty{display:none}
+
+.vframe{padding:12px}
+.stage{display:grid;place-items:center;min-height:420px;border-radius:18px;overflow:hidden;background:rgba(0,0,0,.72)}
+.stage{position:relative}
+.stage::before{content:"";position:absolute;inset:16px;pointer-events:none;opacity:.55;background:
+ linear-gradient(#f5f5f2,#f5f5f2) top left/26px 2px,linear-gradient(#f5f5f2,#f5f5f2) top left/2px 26px,
+ linear-gradient(#f5f5f2,#f5f5f2) top right/26px 2px,linear-gradient(#f5f5f2,#f5f5f2) top right/2px 26px,
+ linear-gradient(#f5f5f2,#f5f5f2) bottom left/26px 2px,linear-gradient(#f5f5f2,#f5f5f2) bottom left/2px 26px,
+ linear-gradient(#f5f5f2,#f5f5f2) bottom right/26px 2px,linear-gradient(#f5f5f2,#f5f5f2) bottom right/2px 26px;background-repeat:no-repeat}
+.stage:has(video:not([hidden]))::before{display:none}
+.empty{text-align:center;padding:24px;color:var(--mute)}
+.empty svg{display:block;margin:0 auto 14px;opacity:.9}
+.stage video{width:100%;max-height:66vh;display:block}.stage:has(video:not([hidden])) .empty{display:none}
+/* skill: kartu dengan sorotan mengikuti kursor */
+.skills{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,1fr);gap:22px}
+.sk{position:relative;display:flex;flex-direction:column;min-height:250px;padding:26px;border:1px solid var(--line);border-radius:10px;background:rgba(8,8,8,.86);overflow:hidden;animation:enter .8s cubic-bezier(.16,1,.3,1) both;transition:border-color .3s,transform .4s cubic-bezier(.16,1,.3,1)}
+.sk:nth-child(2){animation-delay:.08s}.sk:nth-child(3){animation-delay:.16s}.sk:nth-child(4){animation-delay:.24s}
+.sk:nth-child(1),.sk:nth-child(4){grid-column:span 4}.sk:nth-child(2),.sk:nth-child(3){grid-column:span 2}.sk:nth-child(1) h3,.sk:nth-child(4) h3{font-size:26px}
+.sk:hover{border-color:rgba(245,245,242,.6);transform:translateY(-4px)}
+.sk::after,.card.spot::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .35s;background:radial-gradient(320px circle at var(--mx,50%) var(--my,50%),rgba(245,245,242,.1),transparent 70%)}
+.sk:hover::after,.card.spot:hover::after{opacity:1}
+.sk .num{font:500 13px Unbounded,sans-serif;color:var(--wh)}
+.sk h3{font:500 20px/1.2 Unbounded,sans-serif;letter-spacing:-.01em;margin:14px 0 10px}
+.sk p{margin:0;color:var(--mute);max-width:34ch}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 22px}
+.tags i{font:700 12px Manrope,sans-serif;font-style:normal;color:var(--wh);padding:5px 10px;border:1px solid var(--line);border-radius:6px}
+.dl{margin-top:auto;display:flex;align-items:center;gap:10px;min-height:48px;padding:0 18px;color:var(--wh);text-decoration:none;font-weight:700;border:1px solid var(--line);border-radius:12px;transition:transform .3s cubic-bezier(.34,1.56,.64,1),background .25s,color .25s,border-color .25s}
+.dl span{flex:1}.dl em{font-style:normal;font-weight:500;color:var(--mute);transition:color .25s}
+.dl:hover{background:var(--wh);color:var(--bk);border-color:var(--wh);transform:translateY(-2px)}.dl:hover em{color:#444}.dl:active{transform:scale(.97)}
+@media(max-width:860px){.skills{grid-template-columns:1fr}.sk:nth-child(n){grid-column:auto;min-height:0}}
+/* beranda dan kopi */
+.card{position:relative;overflow:hidden;transition:border-color .3s}.card:hover{border-color:rgba(245,245,242,.4)}
+.steps li{transition:transform .3s cubic-bezier(.16,1,.3,1)}.steps li:hover{transform:translateX(6px)}
+.grid>.card{animation:enter .8s cubic-bezier(.16,1,.3,1) both}.grid>.card:nth-child(2){animation-delay:.08s}.grid>.card:nth-child(3){animation-delay:.16s}
+.kopi{max-width:440px;margin:40px auto 0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:20px;padding:44px 34px}.kopi h2{font-size:32px;margin:0}.kopi .btn{margin:8px 0 0;width:100%}.kopi svg{width:96px;height:96px}
+.steam{stroke-dasharray:6;animation:steam 2.6s ease-in-out infinite}.s2{animation-delay:.5s}.s3{animation-delay:1s}
+@keyframes steam{0%{stroke-dashoffset:6;opacity:0}40%{opacity:1}100%{stroke-dashoffset:-6;opacity:0}}
+.paused .steam,.paused .tile,.paused .tile *,.paused .tile::after{animation-play-state:paused!important}
+::selection{background:var(--ne);color:#fff}
+html{scrollbar-color:rgba(245,245,242,.3) transparent}
+/* beranda */
+.hero{padding:12px 0 8px}
+.hero h2{font:500 clamp(40px,9.2vw,96px)/.98 Unbounded,Manrope,sans-serif;letter-spacing:-.035em;margin:0}
+.hero .ln{display:block;overflow:hidden;padding:.04em 0 .14em}
+.hero .ln>span{display:inline-block;animation:rise 1.2s cubic-bezier(.16,1,.3,1) both}.hero .ln:nth-child(2)>span{animation-delay:.14s}
+.mp4{position:relative;font-style:normal;color:var(--wh)}.wave{color:#4b78f0}
+.wave{position:absolute;left:0;bottom:-.06em;width:100%;height:.14em;overflow:visible}
+.wave path{stroke-dasharray:260;stroke-dashoffset:260;animation:draw 1.3s .9s cubic-bezier(.65,0,.2,1) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.cta{display:flex;flex-wrap:wrap;gap:14px;margin-top:30px;animation:fade .9s .8s both}
+.cta .btn{width:auto;margin:0;padding:0 30px;will-change:transform}
+.flow{margin:54px 0 44px}
+.tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+.tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 12px 22px;border:1px solid var(--line);border-radius:10px;background:rgba(8,8,8,.8);animation:enter .9s calc(.5s + var(--i) * .14s) cubic-bezier(.16,1,.3,1) both,tilelit 6s calc(2.4s + var(--i) * 1.5s) infinite}
+@keyframes tilelit{0%,14%{border-color:#4b78f0;transform:translateY(-6px);box-shadow:0 14px 30px rgba(47,95,227,.25)}30%,100%{border-color:rgba(245,245,242,.22);transform:none;box-shadow:none}}
+.tile svg{width:100px;height:100px;overflow:visible}.tile b{font-size:16px}
+.tile:not(:last-child)::after{content:"";position:absolute;left:100%;top:46%;width:20px;height:2px;background:repeating-linear-gradient(90deg,rgba(245,245,242,.8) 0 4px,transparent 4px 8px);animation:dash .7s linear infinite}
+@keyframes dash{to{background-position-x:8px}}
+.zpull{animation:zip 3s ease-in-out infinite alternate}@keyframes zip{to{transform:translateY(34px)}}
+.cl{transform-box:fill-box;transform-origin:left center;animation:type 4.8s calc(var(--d) + .2s) infinite}
+@keyframes type{0%{transform:scaleX(0)}16%,84%{transform:scaleX(1)}100%{transform:scaleX(0)}}
+.cur{animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+.fr{animation:frame 3.6s infinite}.fr.f2{animation-delay:.6s}.fr.f3{animation-delay:1.2s}
+@keyframes frame{0%,100%{transform:translate(0,0)}30%{transform:translate(4px,-5px)}60%{transform:translate(0,0)}}
+.pg{transform-box:fill-box;transform-origin:left center;animation:prog 4.8s ease-in-out infinite}
+@keyframes prog{0%{transform:scaleX(0)}70%,100%{transform:scaleX(1)}}
+.mixchip{display:inline-flex;align-items:center;gap:3px;margin-top:auto;padding:6px 12px;border:1px dashed rgba(245,245,242,.55);border-radius:8px;font:700 12px Manrope,sans-serif;white-space:nowrap}
+.mixchip i{width:3px;height:12px;border-radius:2px;background:#4b78f0;transform-origin:50% 100%;animation:eq .9s ease-in-out infinite alternate}
+.mixchip i:nth-child(2){animation-delay:.2s}.mixchip i:nth-child(3){animation-delay:.4s}.mixchip i:nth-child(4){animation-delay:.1s;margin-right:8px}
+@keyframes eq{from{transform:scaleY(.3)}to{transform:scaleY(1)}}
+.ticker{overflow:hidden;display:flex;border-block:1px solid var(--line);margin-bottom:44px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);animation:fade .9s 1.1s both}
+.ticker ul{display:flex;flex:none;gap:0;padding:16px 0;margin:0;list-style:none;font:500 13px Unbounded,sans-serif;color:var(--mute);animation:tick 30s linear infinite}
+.ticker li{white-space:nowrap;display:flex;align-items:center;padding-right:56px}.ticker li::after{content:"";width:6px;height:6px;margin-left:56px;border-radius:50%;background:var(--ne)}
+@keyframes tick{to{transform:translateX(-100%)}}
+.ticker:hover ul,.paused .ticker ul{animation-play-state:paused}
+.home-grid{display:grid;grid-template-columns:5fr 7fr;gap:22px;align-items:start}
+.home-grid>.card{animation:enter .9s cubic-bezier(.16,1,.3,1) both}.home-grid>.card:nth-child(1){animation-delay:1.3s}.home-grid>.card:nth-child(2){animation-delay:1.4s}
+.dev li{animation:fade .6s both}.dev li:nth-child(1){animation-delay:1.6s}.dev li:nth-child(2){animation-delay:1.7s}.dev li:nth-child(3){animation-delay:1.8s}.dev li:nth-child(4){animation-delay:1.9s}.dev li:nth-child(5){animation-delay:2s}
+.empty-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}.empty-h .btn{margin:0;width:auto;padding:0 20px;min-height:46px}
+@media(max-width:860px){.home-grid{grid-template-columns:1fr}}
+@media(max-width:700px){.tiles{grid-template-columns:1fr 1fr;gap:14px}.tile::after{display:none}.tile svg{width:84px;height:84px}.flow{margin:40px 0 34px}}
+[hidden]{display:none!important}
+@media(max-width:860px){.grid,.render{grid-template-columns:1fr}.stage{min-height:260px}}
+@media(max-width:560px){.tabs{display:flex;width:100%}.tabs button{flex:1;padding:0 8px;font-size:12px}}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+</style>
+<style>
+@font-face{font-family:Anybody;src:url(fonts/anybody.woff2) format("woff2");font-weight:100 900;font-stretch:50% 150%;font-display:swap}
+@font-face{font-family:Manrope;src:url(fonts/manrope.woff2) format("woff2");font-weight:200 800;font-display:swap}
+:root{--ne:#3d6bff;--am:#ffb454;--line:rgba(190,205,255,.16);--mute:#a6adc2}
+html{background:#050609;scroll-behavior:smooth}
+#liquid{background:radial-gradient(70% 60% at 76% 30%,#121d4a,transparent 70%),radial-gradient(50% 40% at 0 100%,#0d1330,transparent 70%),#050609}
+.wrap{max-width:1200px;padding-top:18px}
+.wrap h1,.wrap h2,.wrap h3,.wrap .btn,.wrap .tabs button,#name,#info,.wrap .num,.wrap legend{font-family:Anybody,Manrope,sans-serif}
+header{margin-bottom:14px}.logo{width:40px;height:40px}.wrap h1{font-size:20px;font-weight:700;font-stretch:125%}
+.wrap .tabs{position:sticky;top:10px;z-index:9;display:flex;width:max-content;margin:0 auto 28px;border-radius:99px;background:rgba(10,13,26,.72);backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);box-shadow:0 12px 40px rgba(0,0,0,.45)}
+.wrap .tabs button,.ind{border-radius:99px}.wrap .tabs button{font-weight:600;font-stretch:110%}
+.wrap .btn,.wrap #anim{border-radius:99px}.wrap .btn{font-weight:700;font-stretch:115%}
+.wrap .primary{box-shadow:0 10px 34px rgba(61,107,255,.4)}.wrap .btn:disabled{box-shadow:none}
+.wrap .card,.wrap .sk,.wrap .glass{background:linear-gradient(160deg,rgba(25,32,62,.74),rgba(8,10,20,.84));border:1px solid var(--line);border-radius:22px;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 24px 60px rgba(0,0,0,.35)}
+.wrap .glass{backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}.glass::before{display:none}
+.wrap h2{font-weight:700;font-stretch:120%}
+.story{height:260vh;position:relative}
+.pin{position:sticky;top:78px;height:calc(100vh - 176px);height:calc(100svh - 176px);display:flex;flex-direction:column;justify-content:space-between;gap:16px}
+.copy{margin:auto 0;max-width:600px;text-shadow:0 2px 20px #050609}
+.wrap .big{margin:0;font-size:clamp(34px,5vw,62px);line-height:.95;font-weight:600;font-stretch:90%;letter-spacing:-.02em}
+.big span{display:block}.big .zip,.big .out{font-size:2.5em;font-weight:900;line-height:.86}
+.big .zip{font-stretch:50%;animation:squeeze 1.4s .2s cubic-bezier(.7,0,.15,1) both}
+.big .out{font-stretch:140%;font-size:2.1em;color:var(--ne);animation:unpack 1.6s .7s cubic-bezier(.16,1,.3,1) both}
+@keyframes squeeze{from{font-stretch:150%;opacity:0}}@keyframes unpack{from{font-stretch:50%;opacity:0}}
+#say{min-height:3.2em;max-width:38ch;margin:22px 0 0;color:#c9d0e6;font-size:17px}#say.in{animation:fade .5s}
+.copy .cta{margin-top:12px;text-shadow:none}
+.tl{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;align-items:center}
+#tc{font:700 22px Anybody,sans-serif;font-stretch:80%;font-variant-numeric:tabular-nums;min-width:4.8em}
+.rail{height:30px;position:relative;background:repeating-linear-gradient(90deg,rgba(190,205,255,.3) 0 1px,transparent 1px 10px) bottom/100% 9px no-repeat;cursor:pointer;touch-action:none}
+.rail i{position:absolute;top:0;bottom:0;left:var(--p,0%);width:2px;background:var(--am);box-shadow:0 0 12px var(--am)}
+.rail i::before{content:"";position:absolute;top:0;left:-5px;border:6px solid transparent;border-top:8px solid var(--am)}
+.marks{grid-column:2;display:flex;justify-content:space-between}
+.marks button{background:none;border:0;color:var(--mute);font:700 13px Manrope,sans-serif;padding:8px 0;min-height:36px}.marks button.on{color:#fff}
+.wrap .render{grid-template-columns:390px 1fr}
+.wrap .drop{padding:44px 14px;background:rgba(61,107,255,.06)}
+.wrap #info{font-size:46px;font-weight:900;font-stretch:140%;line-height:1}.top{align-items:center}
+.wrap .bar{height:38px;border:0;border-radius:4px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.08) 0 9px,transparent 9px 13px)}
+.wrap .bar i{border-radius:0;-webkit-mask:repeating-linear-gradient(90deg,#000 0 9px,transparent 9px 13px);mask:repeating-linear-gradient(90deg,#000 0 9px,transparent 9px 13px)}
+.wrap .stage{min-height:520px;background:radial-gradient(60% 60% at 50% 45%,#101735,#03040a)}
+.stage video:not([hidden]){animation:reveal 1.1s cubic-bezier(.7,0,.15,1) both}@keyframes reveal{from{clip-path:inset(50% 0 50% 0);filter:brightness(3)}to{clip-path:inset(0)}}
+.wrap .sk{animation-fill-mode:backwards;min-height:290px;transition:transform .25s,border-color .3s;isolation:isolate}
+.wrap .sk h3{font-weight:800;font-stretch:90%;transition:font-stretch .5s cubic-bezier(.16,1,.3,1)}.wrap .sk:hover h3{font-stretch:125%}
+.sk::before{content:"";position:absolute;z-index:-1;right:-30px;top:-30px;width:210px;height:210px;opacity:.28;transition:transform .8s cubic-bezier(.16,1,.3,1),opacity .3s;-webkit-mask:radial-gradient(closest-side,#000 55%,transparent);mask:radial-gradient(closest-side,#000 55%,transparent);background:repeating-radial-gradient(circle,var(--ne) 0 2px,transparent 2px 18px)}
+.sk:nth-child(2)::before{background:repeating-conic-gradient(from 45deg,var(--ne) 0 25%,transparent 0 50%) 0 0/44px 44px}
+.sk:nth-child(3)::before{background:repeating-linear-gradient(125deg,var(--ne) 0 3px,transparent 3px 20px)}
+.sk:nth-child(4)::before{background:repeating-conic-gradient(var(--ne) 0 10deg,transparent 0 20deg)}
+.sk:hover::before{opacity:.6;transform:rotate(45deg) scale(1.1)}
+.ticker{margin-top:30px}.ticker ul{font-family:Anybody,sans-serif;font-stretch:130%}
+.kopi{margin-top:6vh!important}
+body:has(#stop:not([hidden])) .ticker ul{animation-play-state:paused}
+@media(max-width:860px){.wrap .render{grid-template-columns:1fr}.wrap .stage{min-height:300px}.copy{margin:auto 0 0}.wrap .big{font-size:clamp(30px,9vw,52px)}}
+@media(max-width:560px){.wrap .tabs{display:flex;width:100%}.wrap .tabs button{font-stretch:80%;padding:0 4px}#say{font-size:15px;margin-top:12px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.story{height:auto}.pin{position:static;height:auto;min-height:80vh}}
+@property --c1{syntax:"<color>";inherits:false;initial-value:#121d4a}
+@property --c2{syntax:"<color>";inherits:false;initial-value:#0d1330}
+#liquid{--c1:#121d4a;--c2:#0d1330;transition:--c1 1s,--c2 1s;background:radial-gradient(70% 60% at 76% 35%,var(--c1),transparent 70%),radial-gradient(60% 50% at 0 100%,var(--c2),transparent 70%),#050609}
+#liquid[data-tab="1"]{--c1:#07305a;--c2:#071d38}
+#liquid[data-tab="2"]{--c1:#2b1663;--c2:#170f45}
+#liquid[data-tab="3"]{--c1:#57290a;--c2:#301605}
+.wrap .pt{font-size:clamp(60px,10vw,128px);font-weight:900;font-stretch:140%;line-height:.9;margin:6px 0 0}
+.ps{color:var(--mute);margin:10px 0 24px}
+@media(min-width:1000px){.wrap #p-skill .skills{width:60%;grid-template-columns:1fr 1fr}.wrap #p-skill .sk{grid-column:auto;min-height:270px}.wrap .kopi{margin:10vh 0 0!important;align-items:flex-start;text-align:left}}
+@media(max-width:999px){.wrap .kopi{margin-top:36vh!important}}
+#fx3{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.hero3{min-height:calc(100vh - 190px);min-height:calc(100svh - 190px);display:flex;align-items:center;margin-bottom:24px}
+.wrap .hero3 .copy{margin:0;text-shadow:none}
+.wrap .big{line-height:1.08}.wrap .big span{animation:none}.wrap .big .zip,.wrap .big .out{line-height:1.02}.wrap .big span:first-child{font-size:2.3em;font-weight:900;font-stretch:60%}.wrap .hero3 .cta{margin-top:28px}
+.wrap .tabs{position:relative;top:0}
+.sk::before,.sk::after,.spot::before,.spot::after{display:none!important}
+.wrap .sk{min-height:0;transform:none!important}.wrap .sk h3,.wrap .sk:hover h3{font-stretch:100%;transition:none;margin-top:0}.wrap .sk:hover{border-color:var(--ne)}
+.wrap .top{flex-wrap:wrap;gap:6px 16px}.wrap #info{font-size:24px;font-stretch:110%;line-height:1.3;margin:0}
+@media(min-width:1000px){.wrap #p-skill .sk{min-height:230px}}
+@media(max-width:860px){.wrap .hero3{align-items:flex-end}}
+@media(max-width:860px){.wrap .pt{margin:44px 0 36px}}
+#fx3.in{position:absolute;z-index:0}
+.wrap .stage .empty{position:absolute;inset:0;padding:0}.wrap .stage .empty{font-size:0}.wrap .stage .empty svg{display:none}
+.wrap .seg{position:relative;--i:2}
+.wrap .seg::before{content:"";position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 15px)/4);border-radius:11px;background:var(--ne);box-shadow:0 6px 22px rgba(61,107,255,.55);transform:translateX(calc(var(--i)*(100% + 3px)));transition:transform .55s cubic-bezier(.34,1.35,.5,1)}
+.wrap .seg button{position:relative;z-index:1;transition:color .35s,transform .45s cubic-bezier(.34,1.56,.64,1)}
+.wrap .seg button,.wrap .seg button:hover,.wrap .seg button[aria-pressed=true]{background:none;color:var(--mute)}
+.wrap .seg button:hover,.wrap .seg button[aria-pressed=true]{color:#fff}.wrap .seg button[aria-pressed=true]{transform:scale(1.08)}
+</style></head><body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<filter id="lg" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.011 0.017" numOctaves="2" seed="7" result="n"/><feGaussianBlur in="n" stdDeviation="2" result="nb"/><feDisplacementMap in="SourceGraphic" in2="nb" scale="34" xChannelSelector="R" yChannelSelector="G"/></filter>
+<symbol id="rx" viewBox="0 0 64 64"><g fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 54V10h16a11 11 0 0 1 0 22H14" stroke="#f5f5f2"/><path d="M25 32l35 23" stroke="#f5f5f2"/><path d="M60 9 31 55" stroke="#2f5fe3"/></g></symbol>
+</defs></svg>
+
+<canvas id="liquid" aria-hidden="true"></canvas>
+
+<div class="wrap">
+<header>
+ <svg class="logo" width="56" height="56" aria-hidden="true"><use href="#rx"/></svg>
+ <h1 id="title" aria-label="Render Studio">Render Studio</h1>
+ <button id="anim" type="button" aria-pressed="false" aria-label="Jeda animasi" title="Jeda animasi">
+  <svg class="bars" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="currentColor"><rect x="3" y="2" width="4" height="14" rx="1.5"/><rect x="11" y="2" width="4" height="14" rx="1.5"/></svg>
+  <svg class="play" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="currentColor"><path d="M4 2l12 7-12 7z"/></svg></button>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Menu"><i class="ind" id="ind"></i>
+ <button role="tab" id="t-home" aria-selected="true" aria-controls="p-home">Beranda</button>
+ <button role="tab" id="t-render" aria-selected="false" aria-controls="p-render" tabindex="-1">Render Studio</button>
+ <button role="tab" id="t-skill" aria-selected="false" aria-controls="p-skill" tabindex="-1">Skill</button>
+ <button role="tab" id="t-kopi" aria-selected="false" aria-controls="p-kopi" tabindex="-1">Traktir Kopi</button></nav>
+
+<main>
+<div class="pane" id="p-home" role="tabpanel" aria-labelledby="t-home">
+ <section class="hero3"><div class="copy"><h2 class="big"><span>ZIP</span><span>animasi jadi</span><span class="out">MP4.</span></h2>
+<div class="cta"><button class="btn primary" id="go2" type="button">Mulai render</button><button class="btn" id="go3" type="button" data-go="skill">Lihat skill</button></div></div></section>
+ <div class="home-grid">
+  <section class="card spot"><h2>Perangkat ini</h2><ul class="dev" id="dev"></ul></section>
+  <section class="card spot"><h2>Riwayat render</h2><ul id="hist"></ul>
+   <div class="empty-h" id="hist0"><p class="n">Belum ada render.</p><button class="btn go" type="button" data-go="render">Mulai render pertama</button></div></section>
+ </div>
+</div>
+
+<div class="pane render" id="p-render" role="tabpanel" aria-labelledby="t-render" hidden>
+ <section class="glass" aria-label="Pengaturan">
+  <div class="drop" id="drop"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#f5f5f2" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+  <span id="name">Pilih atau tarik file ZIP</span><input id="file" type="file" accept=".zip" aria-label="File ZIP animasi"></div>
+  <span class="l2" id="alab">Audio</span><input id="audio" class="vh" type="file" accept="audio/*" aria-labelledby="alab"><label class="pick" for="audio"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13V4l8-1.5V11"/><circle cx="4.5" cy="13" r="1.8"/><circle cx="12.5" cy="11" r="1.8"/></svg><b id="aname">Pilih audio</b></label>
+  <fieldset style="border:0;margin:0;padding:0"><legend>Resolusi</legend><div class="seg" id="seg">
+  <button type="button" data-v="540" aria-pressed="false">540p</button><button type="button" data-v="720" aria-pressed="false">720p</button><button type="button" data-v="1080" aria-pressed="true">1080p</button><button type="button" data-v="1440" aria-pressed="false">2K</button></div></fieldset>
+  <input type="hidden" id="res" value="1080">
+  <button class="btn primary" id="go" type="button" disabled>Mulai render</button><button class="btn" id="stop" type="button" hidden>Batalkan</button>
+ </section>
+ <div class="stack">
+  <section class="card" id="card" aria-label="Hasil">
+   <div class="top" aria-live="polite"><h2 id="status" style="margin:0">Belum ada render</h2><p id="info">0%</p></div>
+   <div id="track"><div class="bar"><i id="fill"></i></div></div>
+   <p id="warn" role="status"></p><p id="fix"></p>
+  </section>
+  <section class="glass vframe" aria-label="Pratinjau">
+   <div class="stage"><div class="empty"><svg width="48" height="48" aria-hidden="true"><use href="#rx"/></svg>Belum ada video</div><video id="video" controls playsinline hidden></video></div>
+  </section>
+  <a class="btn primary" id="dl" download="animasi.mp4" hidden>Download MP4</a>
+ </div>
+</div>
+
+<div class="pane" id="p-skill" role="tabpanel" aria-labelledby="t-skill" hidden><h2 class="pt">Skill</h2><ul class="skills"><li class="sk"><h3>Cartoon 3D Short</h3><p>Video cerita vertikal sekitar 1 menit. Tokoh kartun 2D di dunia 3D, lengkap dengan suara dan efek.</p><a class="dl" href="https://drive.google.com/file/d/1vtrYTkvG-29GQHjUhIAMalbpjXy_Oe18/view?usp=drive_link" target="_blank" rel="noopener" aria-label="Buka di Drive: Cartoon 3D Short, 21 MB"><span>Buka di Drive</span><em>21 MB</em><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3H3v10h10v-3M9 3h4v4M13 3 7 9"/></svg></a></li><li class="sk"><h3>Blocky 3D Story</h3><p>Cerita pendek tokoh balok di kota 3D. Dikerjakan bertahap dari ide judul, naskah, sampai render.</p><a class="dl" href="https://drive.google.com/file/d/1kFCALfODXEOlbOMa0WEaNwkUylaT-U-P/view?usp=drive_link" target="_blank" rel="noopener" aria-label="Buka di Drive: Blocky 3D Story, 12 MB"><span>Buka di Drive</span><em>12 MB</em><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3H3v10h10v-3M9 3h4v4M13 3 7 9"/></svg></a></li><li class="sk"><h3>Snx Style</h3><p>Video Roblox gaya "In this town" dengan 60 fps. Berisi tiga skill: gaya, gerak kamera, dan cek bug 3D.</p><a class="dl" href="https://drive.google.com/file/d/1ZPxqbbkxPUzTb8DUrAjfa_GX9ocdd2cw/view?usp=drive_link" target="_blank" rel="noopener" aria-label="Buka di Drive: Snx Style"><span>Buka di Drive</span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3H3v10h10v-3M9 3h4v4M13 3 7 9"/></svg></a></li><li class="sk"><h3>Everyday Engineering</h3><p>Video penjelasan 3D tentang cara kerja benda sehari-hari: ide, naskah, storyboard, sampai render.</p><a class="dl" href="https://drive.google.com/file/d/1ivd-2U1AykoSsxKLiRmDTwMKGyO4JRxw/view?usp=drive_link" target="_blank" rel="noopener" aria-label="Buka di Drive: Everyday Engineering"><span>Buka di Drive</span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3H3v10h10v-3M9 3h4v4M13 3 7 9"/></svg></a></li></ul></div>
+
+<div class="pane" id="p-kopi" role="tabpanel" aria-labelledby="t-kopi" hidden><section class="card kopi">
+ <svg width="72" height="72" viewBox="0 0 40 40" fill="none" stroke="#2f5fe3" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17h22v6a9 9 0 0 1-9 9h-4a9 9 0 0 1-9-9z"/><path d="M28 20h2.5a4 4 0 0 1 0 8H27"/><path class="steam s1" d="M12 6v6"/><path class="steam s2" d="M17 4v8"/><path class="steam s3" d="M22 6v6"/></svg>
+ <h2>Traktir kopi</h2>
+ <a class="btn primary go" href="https://sociabuzz.com/raxy_15/tribe" target="_blank" rel="noopener">Buka halaman donasi</a></section></div>
+</main></div>
+
+<script src="app.js"></script>
+<script src="three.min.js"></script>
+<script>
+(()=>{const q=i=>document.getElementById(i),T=["home","render","skill","kopi"],B=document.body,R=document.documentElement;
+const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
+/* judul naik huruf per huruf */
+const h=q("title");h.textContent="";[..."Render Studio"].forEach((c,i)=>{const s=document.createElement("span");s.setAttribute("aria-hidden","true");s.textContent=c===" "?"":c;if(c===" ")s.className="sp";s.style.animationDelay=(0.25+i*0.05)+"s";h.appendChild(s)});
+
+const cv=q("liquid");
+let raf=0,paused=false,busy=false,pan=0,surge=0,clk=0,last=0,prog=0,fx=()=>{};
+const draw=dt=>{cv.dataset.tab=pan;fx(dt)};
+/* ---------- RX 3D (Beranda) dan kubus mekanik (Skill), pakai three.js ---------- */
+if(window.THREE){try{
+const X=THREE,V=(x,y,z=0)=>new X.Vector3(x,y,z),el=document.createElement("canvas");el.id="fx3";el.setAttribute("aria-hidden","true");cv.after(el);
+const R=new X.WebGLRenderer({canvas:el,alpha:true,antialias:true});R.outputEncoding=X.sRGBEncoding;R.toneMapping=X.ACESFilmicToneMapping;
+const scene=new X.Scene(),cam=new X.PerspectiveCamera(42.2,1,.1,50);cam.position.z=7;
+/* studio: panel lampu untuk pantulan */
+const st=new X.Scene();st.background=new X.Color(0x070a16);
+[[0,5,2,8,2,0xffffff,3],[-5,0,2,1.2,6,0xaabbff,2.4],[5,1,1,.7,6,0xffffff,2.6],[0,-4,3,6,1,0x2f5fe3,2],[2,2,6,1.5,1.5,0xffe2b8,1.2]].forEach(([x,y,z,w,h,c,k])=>{const m=new X.Mesh(new X.PlaneGeometry(w,h),new X.MeshBasicMaterial({color:new X.Color(c).multiplyScalar(k),side:2}));m.position.set(x,y,z);m.lookAt(0,0,0);st.add(m)});
+scene.environment=new X.PMREMGenerator(R).fromScene(st,.02).texture;
+const sun=new X.DirectionalLight(0xffffff,1.1);sun.position.set(3,4,5);scene.add(sun);
+const glow=new X.PointLight(0x3d6bff,2.2,9);scene.add(glow);
+const mat=(color,metalness,roughness)=>new X.MeshStandardMaterial({color,metalness,roughness});
+const silver=mat(0xe9ecf5,.92,.2),blue=mat(0x2f5fe3,.75,.18),dark=mat(0x161a27,.75,.3);blue.emissive.set(0x07154a);
+/* kubus 3x3x3: sudut membulat, lapisannya berputar presisi */
+const cube=new X.Group(),pivot=new X.Group(),bits=[];scene.add(cube);cube.add(pivot);
+const rr=(s,r)=>{const h=s/2,p=new X.Shape();p.moveTo(-h+r,-h);p.lineTo(h-r,-h);p.quadraticCurveTo(h,-h,h,-h+r);p.lineTo(h,h-r);p.quadraticCurveTo(h,h,h-r,h);p.lineTo(-h+r,h);p.quadraticCurveTo(-h,h,-h,h-r);p.lineTo(-h,-h+r);p.quadraticCurveTo(-h,-h,-h+r,-h);return p};
+const body=new X.ExtrudeGeometry(rr(.84,.1),{depth:.84,bevelThickness:.065,bevelSize:.065,bevelSegments:6,curveSegments:10});body.translate(0,0,-.42);
+const tile=new X.ExtrudeGeometry(rr(.68,.12),{depth:.02,bevelThickness:.015,bevelSize:.015,bevelSegments:3});
+for(let x=-1;x<2;x++)for(let y=-1;y<2;y++)for(let z=-1;z<2;z++){const b=new X.Group();b.add(new X.Mesh(body,dark));b.position.set(x,y,z);
+ [[z===1,0,0,blue],[x===-1,0,-Math.PI/2,blue],[y===1,-Math.PI/2,0,silver],[x===1,0,Math.PI/2,silver]].forEach(([on,a,c,m])=>{if(!on)return;const t=new X.Mesh(tile,m);t.rotation.set(a,c,0);t.position.set(0,0,1).applyEuler(t.rotation).multiplyScalar(.48);b.add(t)});
+ cube.add(b);bits.push(b)}
+let turn=null,wait=.6,n=0,intro=0,lastPan=-1,cy=.7;
+const smooth=x=>x*x*x*(x*(x*6-15)+10);
+function twist(dt){
+ if(!turn){wait-=dt;if(wait>0)return;const axis="yxz"[n%3],layer=n%2?1:-1;pivot.rotation.set(0,0,0);
+  const set=bits.filter(b=>Math.round(b.position[axis])===layer);set.forEach(b=>pivot.attach(b));turn={axis,set,t:0,dir:n%4<2?1:-1};n++}
+ turn.t=Math.min(1,turn.t+dt/.85);pivot.rotation[turn.axis]=turn.dir*smooth(turn.t)*Math.PI/2;
+ if(turn.t===1){pivot.updateMatrixWorld();turn.set.forEach(b=>{cube.attach(b);b.position.round()});turn=null;wait=.7}
+}
+/* alat bantu */
+const TAU=Math.PI*2,put=(g,geo,m,x=0,y=0,z=0)=>{const o=new X.Mesh(geo,m);o.position.set(x,y,z);g.add(o);return o};
+const tex=(w,h,fn)=>{const c=document.createElement("canvas");c.width=w;c.height=h;fn(c.getContext("2d"));const t=new X.CanvasTexture(c);t.encoding=X.sRGBEncoding;t.anisotropy=8;return t};
+/* RX: logo solid, dirakit lalu ditebas garis biru: kilatan, gelombang, percikan, pantulan lantai */
+const rx=new X.Group(),logo=new X.Group(),mirror=new X.Group(),Q=(x,y)=>[(x-38.3)/16,(31.5-y)/16],H2=Math.PI/2;scene.add(rx);rx.add(logo,mirror);
+const poly=(pts,path=new X.Shape())=>{pts.forEach((c,i)=>path[i?"lineTo":"moveTo"](...Q(...c)));return path};
+const arc=r=>Array.from({length:33},(_,i)=>{const a=-H2+Math.PI*i/32;return[31+r*Math.cos(a),21+r*Math.sin(a)]});
+const bowl=poly([[10,54],[10,7],...arc(14),[19,35],[19,54]]);bowl.holes.push(poly([[19,16],...arc(5),[19,26]],new X.Path()));
+const white=mat(0xf1f4ff,.62,.24),navy=mat(0x31408a,.85,.24),edge=mat(0x172c8c,.8,.28),azure=mat(0x1743d6,.3,.3);azure.envMapIntensity=.35;
+/* kilau yang menyapu permukaan logo */
+const sheen=tex(512,8,c=>{c.fillStyle="#333";c.fillRect(0,0,512,8);const g=c.createLinearGradient(150,0,300,0);g.addColorStop(0,"#333");g.addColorStop(.5,"#fff");g.addColorStop(1,"#333");c.fillStyle=g;c.fillRect(150,0,150,8)});
+sheen.wrapS=sheen.wrapT=X.RepeatWrapping;sheen.repeat.set(1/7,1/7);sheen.rotation=.5;
+[[white,0x7d879f],[azure,0x2f66ff]].forEach(([m,k])=>{m.emissive.set(k);m.emissiveMap=sheen});
+const ghost=new X.MeshBasicMaterial({color:0x4a68d8,transparent:true,opacity:.065,depthWrite:false,side:2});
+const parts=[[bowl,white,navy,0],[poly([[25,26.6],[66.7,54],[50.3,54],[22,35.4]]),white,navy,-.06],[poly([[55.2,8],[65.8,8],[35.7,56],[25.1,56]]),azure,edge,.2]].map(([s,f,side,z])=>{
+ const geo=new X.ExtrudeGeometry(s,{depth:.46,bevelThickness:.07,bevelSize:.045,bevelSegments:5});geo.translate(0,0,z-.23);
+ const g=new X.Group();put(g,geo,[f,side]);logo.add(g);put(mirror,geo,ghost);return g});
+mirror.scale.y=-1;mirror.position.y=-3.4;
+const shine=tex(256,256,c=>{const g=c.createRadialGradient(128,128,0,128,128,128);g.addColorStop(0,"#fff");g.addColorStop(.25,"rgba(255,255,255,.45)");g.addColorStop(1,"rgba(255,255,255,0)");c.fillStyle=g;c.fillRect(0,0,256,256)});
+const add={transparent:true,depthWrite:false,blending:X.AdditiveBlending};
+const sprite=(color,z)=>{const s=new X.Sprite(new X.SpriteMaterial({map:shine,color,...add}));s.position.z=z;rx.add(s);return s};
+const halo=sprite(0x2447d8,-1.2),flash=sprite(0xbfd2ff,.9);flash.position.set(.07,-.62,.9);
+const wave=put(rx,new X.RingGeometry(.965,1,128),new X.MeshBasicMaterial({color:0x8aa8ff,side:2,...add}),.07,-.62,.65);
+const sg=new X.BufferGeometry();sg.setAttribute("position",new X.BufferAttribute(new Float32Array(90*6),3));
+const sparks=new X.LineSegments(sg,new X.LineBasicMaterial({color:0xffc886,...add}));sparks.frustumCulled=false;rx.add(sparks);
+const clamp=x=>Math.max(0,Math.min(1,x)),out=x=>1-Math.pow(1-clamp(x),3);
+/* waktu t (detik): 0-1.2 rakit, 1.5 tebasan, lalu diulang tiap 6 detik */
+function ident(t){
+ sheen.offset.x=-(clk*.16)%1;
+ const c=t<1.5?-1:(t-1.5)%6,hit=c<0?0:Math.exp(-c*7),a=out(t/1.1),b=out((t-.25)/1);
+ const away=t<1.5?7*(1-Math.pow(clamp((t-1.3)/.2),3)):c>5.3?(c<5.8?1.8*smooth((c-5.3)/.5):1.8*(1-Math.pow((c-5.8)/.2,3))):0;
+ const [r,leg,blade]=parts;
+ r.position.set(-3*(1-a)-.17*hit,.106*hit,0);r.rotation.y=-1.7*(1-a);
+ leg.position.set(2*(1-b)+.17*hit,-2.2*(1-b)-.106*hit,0);leg.rotation.z=.9*(1-b);
+ blade.position.set(.53*away,.848*away,0);blade.visible=t>1.3;
+ parts.forEach((g,i)=>{const m=mirror.children[i];m.position.copy(g.position);m.rotation.copy(g.rotation);m.visible=g.visible});
+ const k=c<0?0:Math.exp(-c*8);logo.position.set(Math.sin(c*70)*.07*k,Math.cos(c*55)*.06*k,0);
+ flash.material.opacity=k;flash.scale.setScalar(2+Math.max(0,c)*9);
+ wave.visible=c>=0&&c<1.4;wave.scale.setScalar(.2+3*(1-Math.exp(-c*4)));wave.material.opacity=.8*Math.exp(-c*3.2);
+ halo.material.opacity=.38+.5*hit;halo.scale.setScalar(6.2+hit);
+ sparks.visible=c>=0&&c<.9;sparks.material.opacity=1-c/.9;
+ if(sparks.visible){const q2=sg.attributes.position;for(let i=0;i<90;i++){const an=i*2.399,v=2.5+(i*37%11)*.5;
+  [c,Math.max(0,c-.04)].forEach((s,j)=>{const m=v*(1-Math.exp(-3.5*s))/3.5;q2.setXYZ(i*2+j,.07+Math.cos(an)*m,-.62+Math.sin(an)*m-1.8*s*s,.5+Math.sin(i*7.1)*m*.5)})}q2.needsUpdate=true}
+ return c;
+}
+/* KOPI: cangkir keramik, tatakan, biji kopi, uap */
+const cafe=new X.Group(),cup=new X.Group();scene.add(cafe);cafe.add(cup);
+const cream=new X.MeshPhysicalMaterial({color:0xf0e7d6,roughness:.24,clearcoat:1,clearcoatRoughness:.12,side:2,envMapIntensity:.7});
+const lathe=pts=>new X.LatheGeometry(pts.map(([x,y])=>new X.Vector2(x,y)),96);
+put(cup,lathe([[0,-.75],[.56,-.75],[.68,-.69],[.82,-.35],[.91,.2],[.96,.75],[.935,.815],[.89,.8],[.86,.7],[.8,.2],[.7,-.35],[.56,-.6],[0,-.62]]),cream);
+put(cup,lathe([[0,-.92],[.9,-.92],[1.5,-.74],[1.7,-.67],[1.66,-.63],[1.45,-.67],[.95,-.8],[0,-.8]]),cream);
+const rim=put(cup,new X.TorusGeometry(.922,.022,12,96),mat(0xd09a4a,1,.22),0,.81,0);rim.rotation.x=Math.PI/2;
+put(cup,new X.TubeGeometry(new X.CatmullRomCurve3([V(.9,.5),V(1.36,.52),V(1.53,.12),V(1.32,-.3),V(.78,-.42)]),64,.105,20),cream);
+const latte=tex(512,512,c=>{const g=c.createRadialGradient(256,256,20,256,256,256);g.addColorStop(0,"#8a4b1e");g.addColorStop(.75,"#a8662c");g.addColorStop(1,"#4a2008");c.fillStyle=g;c.fillRect(0,0,512,512);c.fillStyle="#f3dfbf";c.shadowColor="#f3dfbf";c.shadowBlur=9;
+ [[165,1],[250,.78],[320,.58]].forEach(([y,s])=>{c.beginPath();c.moveTo(256,y+105*s);c.bezierCurveTo(256-190*s,y+10*s,256-95*s,y-95*s,256,y-12*s);c.bezierCurveTo(256+95*s,y-95*s,256+190*s,y+10*s,256,y+105*s);c.fill()});c.fillRect(251,170,10,270)});
+put(cup,new X.CircleGeometry(.855,96),new X.MeshStandardMaterial({map:latte,roughness:.3,envMapIntensity:.35}),0,.66,0).rotation.x=-Math.PI/2;
+const roast=mat(0x3a1c0c,.25,.3),crease=mat(0x140803,.1,.6),ball=new X.SphereGeometry(1,32,24),slit=new X.TubeGeometry(new X.CatmullRomCurve3([V(0,.5,-.86),V(.14,.93,-.35),V(-.12,.98,.3),V(0,.52,.86)]),32,.07,8);
+[[-1.95,.5,.4],[-1.7,1,2.1],[-2.15,.05,1.1],[1.75,1.05,.8],[2.05,.7,2.6]].forEach(([x,z,a])=>{const b=new X.Group();put(b,ball,roast);put(b,slit,crease);b.scale.set(.15,.11,.21);b.position.set(x,-.83,z);b.rotation.y=a;cup.add(b)});
+const shade=tex(256,256,c=>{const g=c.createRadialGradient(128,128,10,128,128,128);g.addColorStop(0,"rgba(0,0,0,.8)");g.addColorStop(1,"rgba(0,0,0,0)");c.fillStyle=g;c.fillRect(0,0,256,256)});
+put(cup,new X.PlaneGeometry(5,4),new X.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false}),0,-.95,0).rotation.x=-Math.PI/2;
+const vapor=[0,2.1,4.4].map((s,i)=>{const m=new X.ShaderMaterial({transparent:true,depthWrite:false,side:2,uniforms:{t:{value:0},s:{value:s}},
+ vertexShader:"varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+ fragmentShader:"varying vec2 v;uniform float t,s;void main(){float x=v.x-.5-.17*v.y*sin(v.y*7.-t*1.5+s)-.07*sin(v.y*13.-t*2.2+s*2.);float a=smoothstep(.17,0.,abs(x))*smoothstep(0.,.3,v.y)*smoothstep(1.,.3,v.y);gl_FragColor=vec4(1.,.93,.84,a*.3);}"});
+ put(cafe,new X.PlaneGeometry(.9,1.9),m,(i-1)*.32,1.65,(i-1)*.1);return m});
+const empty=document.querySelector(".stage .empty");let W=0,H=0;
+fx=dt=>{
+ const host=pan===1?empty:null;
+ if(host&&el.parentNode!==host){host.appendChild(el);el.className="in"}
+ if(!host&&el.className){cv.after(el);el.className=""}
+ if(pan!==lastPan){intro=0;lastPan=pan}
+ const w=host?host.clientWidth:innerWidth,h=host?host.clientHeight:innerHeight;
+ if(!w||!h)return;
+ if(W!==w||H!==h){W=w;H=h;R.setPixelRatio(Math.min(devicePixelRatio||1,2));R.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix()}
+ const asp=W/H,wide=asp>1.15,half=2.7*asp,sy=scrollY/innerHeight*5.4;
+ intro+=dt;const t=paused||reduce||busy?9:intro,pop=smooth(Math.min(1,t/1.1));
+ rx.visible=pan<2;cube.visible=pan===2;cafe.visible=pan===3;
+ el.style.opacity=pan===0?Math.max(.15,1-scrollY/(innerHeight*.8)):pan===1||wide?1:Math.max(.25,1-scrollY/(innerHeight*.5));
+ glow.color.set(pan===3?0xff9a3c:0x3d6bff);
+ let obj=rx;
+ if(pan===0){
+  const c=ident(t),big=innerWidth>860,spin=c>2.4&&c<3.8?smooth((c-2.4)/1.4)*TAU:0;
+  rx.rotation.set(.05*Math.sin(clk*.7),.42*Math.sin(clk*.5)+spin,0);
+  rx.position.set(big?half*.46:0,(big?-.1:.55)+sy,0);rx.scale.setScalar(big?Math.min(.86,half/4.2):Math.min(.6,half/2.4));mirror.visible=big;
+ }else if(pan===1){
+  obj=rx;ident(9);halo.material.opacity=.3;mirror.visible=false;
+  rx.rotation.set(0,prog?prog*TAU:.38*Math.sin(clk*.7),0);rx.position.set(0,0,0);rx.scale.setScalar(Math.min(.76,.84*asp)*(.8+.2*pop));
+ }else if(pan===2){
+  obj=cube;if(!paused&&!reduce)twist(dt);
+  cube.rotation.set(.52,.7+.35*Math.sin(clk*.3),0);cube.position.set(wide?half*.64:half*.62,wide?0:1.2+sy,0);cube.scale.setScalar(wide?.62:.17);
+ }else{
+  obj=cafe;cup.rotation.y=-.15+.4*Math.sin(clk*.35);cafe.rotation.x=.42;
+  cafe.position.set(wide?half*.4:0,(wide?-.3:.75)+sy,0);cafe.scale.setScalar((wide?1.12:Math.min(.6,half/2.6))*(.7+.3*pop));
+  vapor.forEach(m=>m.uniforms.t.value=clk);
+ }
+ glow.position.set(obj.position.x+2.4*Math.cos(clk*1.3),obj.position.y+1.6*Math.sin(clk*1.3),1.8);
+ R.render(scene,cam);
+};
+}catch(e){console.warn(e)}}
+function still(){draw(0)}
+function frame(now){raf=0;const dt=Math.min(.05,(now-last)/1000);last=now;clk+=dt;draw(dt);loop()}
+const loop=()=>{if(raf||document.hidden)return;if(busy||paused||reduce){still();return}last=performance.now();raf=requestAnimationFrame(frame)};
+const stop=()=>{if(raf){cancelAnimationFrame(raf);raf=0}};
+const size=()=>still();
+addEventListener("scroll",()=>{if(!raf&&!busy)still()},{passive:true});
+addEventListener("resize",()=>{size();place()});document.addEventListener("visibilitychange",()=>document.hidden?stop():loop());
+document.addEventListener("click",e=>{if(e.target.closest(".tabs button,[data-go],#go2")){scrollTo({top:0,behavior:"instant"});if(!raf)still()}});
+q("seg").addEventListener("click",e=>{const b=e.target.closest("button");if(b)q("seg").style.setProperty("--i",[...q("seg").children].indexOf(b))});
+new MutationObserver(()=>{prog=(parseInt(q("info").textContent)||0)/100;if(busy)still()}).observe(q("info"),{childList:true,characterData:true,subtree:true});
+new MutationObserver(()=>{if(q("status").textContent==="Selesai")prog=1}).observe(q("status"),{childList:true,characterData:true,subtree:true});
+q("go").addEventListener("click",()=>{prog=0});
+size();loop();
+
+/* ---------- tab + penanda tetes ---------- */
+const ind=q("ind");
+const place=()=>{const b=document.querySelector('.tabs [aria-selected=true]');ind.style.left=b.offsetLeft+"px";ind.style.width=b.offsetWidth+"px"};
+const show=(n,first)=>{T.forEach((t,i)=>{const on=t===n;q("t-"+t).setAttribute("aria-selected",on);q("t-"+t).tabIndex=on?0:-1;q("p-"+t).hidden=!on;if(on){pan=i}});surge=first?0:1;place();loop();try{history.replaceState(null,"","#"+n)}catch{}};
+T.forEach(t=>{q("t-"+t).onclick=()=>show(t);q("t-"+t).onkeydown=e=>{const k={ArrowRight:1,ArrowLeft:-1}[e.key];if(k){const n=T[(T.indexOf(t)+k+T.length)%T.length];show(n);q("t-"+n).focus()}}});
+q("go2").onclick=()=>show("render");document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>show(b.dataset.go));
+show(T.includes(location.hash.slice(1))?location.hash.slice(1):"home",true);
+document.fonts?.ready.then(place);
+
+document.querySelectorAll("#p-home .card").forEach(c=>c.classList.add("spot"));
+q("audio").addEventListener("change",()=>{const f=q("audio").files[0];q("aname").textContent=f?f.name:"Pilih audio";document.querySelector(".pick").classList.toggle("has",!!f)});
+q("file").addEventListener("change",()=>q("drop").classList.toggle("has",!!q("file").files[0]));
+/* tombol hero tertarik pelan ke kursor */
+
+/* ---------- jeda, render, status ---------- */
+const pause=p=>{paused=p;B.classList.toggle('paused',p);q("anim").setAttribute("aria-pressed",p);const l=p?"Putar animasi":"Jeda animasi";q("anim").setAttribute("aria-label",l);q("anim").title=l;p?stop():loop()};
+q("anim").onclick=()=>pause(!paused);if(reduce)pause(true);
+new MutationObserver(()=>{busy=!q("stop").hidden;q("track").classList.toggle("running",busy);busy?stop():loop()}).observe(q("stop"),{attributes:true,attributeFilter:["hidden"]});
+new MutationObserver(()=>{const t=q("status").textContent,bad=t.startsWith("Gagal")||t==="Dibatalkan";q("card").classList.toggle("err",bad);
+ q("fix").textContent=t.startsWith("Gagal")?"Coba 540p, tutup tab lain, atau pakai Chrome/Edge terbaru. Kalau tetap gagal, kirim pesan di atas ke pembuat.":""}).observe(q("status"),{childList:true,characterData:true,subtree:true});
+q("seg").onclick=e=>{const b=e.target.closest("button");if(!b)return;q("res").value=b.dataset.v;for(const x of q("seg").children)x.setAttribute("aria-pressed",x===b)};
+const d=q("drop");for(const t of["dragenter","dragover"])d.addEventListener(t,e=>{e.preventDefault();d.classList.add("over")});
+for(const t of["dragleave","drop"])d.addEventListener(t,()=>d.classList.remove("over"));
+d.addEventListener("drop",e=>{e.preventDefault();if(!/\.zip$/i.test(e.dataTransfer.files[0]?.name))return;q("file").files=e.dataTransfer.files;q("file").dispatchEvent(new Event("change"))});
+
+/* ---------- perangkat + riwayat (data asli) ---------- */
+const g2=(()=>{try{return!!document.createElement("canvas").getContext("webgl2")}catch{return false}})();
+const rows=[["Encoder video",!!window.VideoEncoder],["Grafis 3D (WebGL2)",g2],["Layar tetap menyala",!!navigator.wakeLock]];
+q("dev").innerHTML=rows.map(r=>`<li><span>${r[0]}</span><b class="${r[1]?"ok":"no"}"><i class="dot"></i>${r[1]?"Ada":"Tidak ada"}</b></li>`).join("")+`<li><span>Inti CPU</span><b>${navigator.hardwareConcurrency||"?"}</b></li><li><span>Memori</span><b>${navigator.deviceMemory?"≥ "+navigator.deviceMemory+" GB":"tidak diketahui"}</b></li>`;
+const K="rs-hist";let H=[];try{H=JSON.parse(localStorage.getItem(K)||"[]")}catch{}
+const dr=()=>{q("hist").innerHTML=H.map(()=>`<li><b></b><span class="n"></span></li>`).join("");[...q("hist").children].forEach((li,i)=>{li.children[0].textContent=H[i].n;li.children[1].textContent=H[i].r+"p · "+H[i].t});q("hist0").hidden=!!H.length};dr();
+new MutationObserver(()=>{if(q("status").textContent==="Selesai"){H.unshift({n:q("name").textContent,r:q("res").value,t:new Date().toLocaleString("id-ID")});H=H.slice(0,10);try{localStorage.setItem(K,JSON.stringify(H))}catch{}dr()}}).observe(q("status"),{childList:true,characterData:true,subtree:true});
+})();
+</script>
+</body></html>
